@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "ios:sync": "vite build && cap copy ios && rm -rf ios/App/App/public/songs",
+    "ios:sync": "vite build && cap copy ios && rm -rf ios/App/App/public/songs ios/App/App/public/voice",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",

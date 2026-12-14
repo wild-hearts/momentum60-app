@@ -10,6 +10,7 @@ import {supabase} from '../supabaseClient';
 import {currentSeason,actName,dayImage} from '../lib/useSeason';
 import {dailyPrompts} from '../data/rules';
 import {dailySongs,SONGS_BASE_URL} from '../data/songs';
+import {dailyVoice,VOICE_BASE_URL} from '../data/voice';
 import {windDownFor} from '../data/winddown';
 import ComeBack from '../components/ComeBack';
 import NeedPicker from '../components/NeedPicker';
@@ -30,7 +31,7 @@ export default function Today(){
  useEffect(()=>{let active=true;supabase.from('momentum_practices').select('*').eq('user_id',user.id).maybeSingle().then(({data,error})=>{if(active){if(error)setError('Your practice could not be loaded. Please retry.');else setPractice(data);setReady(true)}});return()=>{active=false}},[user.id]);
  const calendar=currentSeason(userProfile);
  const day=Math.max(1,calendar.day),done=Boolean(practice&&userData[day]?.[practice.id]),returning=day>1&&!Object.values(userData[day-1]||{}).some(Boolean)&&!done;
- const act=actName(day),song=dailySongs[day-1];
+ const act=actName(day),song=dailySongs[day-1],voice=dailyVoice[day-1];
  // The last day with any trace (an action or a few words), so a long gap gets a calm welcome back instead of a count.
  const lastTraced=(()=>{for(let d=day-1;d>=1;d--){if(Object.values(userData[d]||{}).some(Boolean)||(dailyReflections[d]||'').trim())return d}return 0})();
  const lastWords=(()=>{for(let d=day-1;d>=1;d--){if((dailyReflections[d]||'').trim())return d}return 0})();
@@ -80,6 +81,12 @@ export default function Today(){
     {comeBack&&<ComeBack lastDay={lastWords} lastReflection={dailyReflections[lastWords]} onCarryOn={()=>setCarried(true)}/>}
     {returning&&!comeBack&&<p className="gx-quote">You can return today. <span className="gx-note" style={{display:'block',marginTop:'.4rem'}}>No catch-up is needed. Your earlier progress is still here.</span></p>}
     {!returning&&<p className="gx-quote">{dailyPrompts[day-1]}</p>}
+
+    {voice&&<section className="gx-card" aria-label="Today's voice note from Naomi">
+     <div className="gx-card-label"><span>From Naomi</span><span>Day {day}</span></div>
+     <h2>A minute from me before you start</h2>
+     <AudioPlayer key={voice.file} src={`${VOICE_BASE_URL}/${voice.file}`} title={`Day ${day}: a word from Naomi`}/>
+    </section>}
 
     {song&&<section className="gx-card" aria-label="Today's song">
      <div className="gx-card-label"><span>Today's song</span><span>Day {day}</span></div>

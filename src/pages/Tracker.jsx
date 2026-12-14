@@ -6,6 +6,7 @@ import { AuthContext } from '../context/AuthContext';
 import { dailyPrompts } from '../data/rules';
 import { motivationalQuotes } from '../data/quotes';
 import { dailySongs, SONGS_BASE_URL } from '../data/songs';
+import { dailyVoice, VOICE_BASE_URL } from '../data/voice';
 import AudioPlayer from '../components/AudioPlayer';
 import { playChime, playClick } from '../utils/audioUtils';
 import Mascot from '../components/Mascot';
@@ -452,6 +453,23 @@ function Tracker() {
               <h3 style={{ fontSize: '1.1rem', color: '#E1A756', marginBottom: '0.5rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Today's Soul Focus Prompt:</h3>
               <p style={{ fontSize: '1.15rem', color: 'var(--text-primary)', lineHeight: '1.6', fontWeight: '500' }}>{dailyPrompts[selectedDay - 1]}</p>
             </div>
+
+            {dailyVoice[selectedDay - 1] && (
+              <div className="daily-voice-section" style={{ marginBottom: '1.5rem' }}>
+                <h3 style={{ fontSize: '1.1rem', color: '#A36E39', marginBottom: '0.5rem', textAlign: 'left', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em' }}>From Naomi:</h3>
+                <div style={{ background: 'rgba(163, 110, 57, 0.1)', border: '1px solid rgba(163, 110, 57, 0.3)', borderRadius: '12px', padding: '1rem' }}>
+                  <audio
+                    key={`voice-${selectedDay}`}
+                    controls
+                    preload="none"
+                    style={{ width: '100%' }}
+                    src={`${VOICE_BASE_URL}/${dailyVoice[selectedDay - 1].file}`}
+                  >
+                    Your browser does not support audio playback.
+                  </audio>
+                </div>
+              </div>
+            )}
 
             <div className="daily-anthem-section" style={{ marginBottom: '2rem' }}>
               <h3 style={{ fontSize: '1.1rem', color: '#A36E39', marginBottom: '0.5rem', textAlign: 'left', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Today's Anthem:</h3>

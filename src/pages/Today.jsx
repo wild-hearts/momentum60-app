@@ -118,7 +118,7 @@ export default function Today(){
    </>}
 
    {userProfile&&!choosing&&<section className="gx-card">
-    <p className="gx-note">{calendar.suspended?'Your programme is paused.':'You can pause your programme when you need to.'} Pausing does not pause subscription billing.</p>
+    <p className="gx-note">{calendar.suspended?'Your programme is paused.':'You can pause your programme when you need to.'} Nothing else is charged while you are away.</p>
     <button className="gx-btn quiet" disabled={busy} onClick={togglePause}>{calendar.suspended?'Resume programme':'Pause programme'}</button>
     <Link className="gx-btn quiet" to="/steady">Need steadying? Steady now</Link>
    </section>}

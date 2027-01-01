@@ -14,13 +14,24 @@ async function accessToken(){
  if(!response.ok)throw Error('Google Play sign-in failed');const value=await response.json();
  session={token:value.access_token,expires:Date.now()+value.expires_in*1000};return session.token;
 }
+const purchasesUrl=()=>`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(packageName())}/purchases`;
+const call=async(url,method='GET')=>fetch(url,{method,headers:{Authorization:`Bearer ${await accessToken()}`},signal:AbortSignal.timeout(15000)});
 // With `acknowledgeProduct`, confirms delivery so Google does not auto-refund after three days.
-export async function fetchGoogleSubscription(token,acknowledgeProduct){
- const base=`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(packageName())}/purchases`;
- const url=acknowledgeProduct?`${base}/subscriptions/${encodeURIComponent(acknowledgeProduct)}/tokens/${encodeURIComponent(token)}:acknowledge`:`${base}/subscriptionsv2/tokens/${encodeURIComponent(token)}`;
- const response=await fetch(url,{method:acknowledgeProduct?'POST':'GET',headers:{Authorization:`Bearer ${await accessToken()}`},signal:AbortSignal.timeout(15000)});
+export async function fetchGooglePurchase(token,acknowledgeProduct){
+ const url=acknowledgeProduct?`${purchasesUrl()}/products/${encodeURIComponent(acknowledgeProduct)}/tokens/${encodeURIComponent(token)}:acknowledge`:`${purchasesUrl()}/productsv2/tokens/${encodeURIComponent(token)}`;
+ const response=await call(url,acknowledgeProduct?'POST':'GET');
  // Google answers 400/404/410 for a token it does not recognise or has purged: that is "no purchase", not an outage.
  if([400,404,410].includes(response.status))return null;
  if(!response.ok)throw Error('Google Play is unavailable');
  return acknowledgeProduct?null:response.json();
+}
+// One-off purchases refunded, cancelled or charged back in the last 30 days.
+export async function fetchVoidedGoogleTokens(){
+ const tokens=new Set();let page='';
+ do{const response=await call(`${purchasesUrl()}/voidedpurchases${page?`?token=${encodeURIComponent(page)}`:''}`);
+  if(!response.ok)throw Error(`Voided purchases request failed (${response.status})`);
+  const value=await response.json();for(const item of value.voidedPurchases||[])tokens.add(item.purchaseToken);
+  page=value.tokenPagination?.nextPageToken||'';
+ }while(page);
+ return tokens;
 }

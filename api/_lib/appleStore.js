@@ -21,4 +21,3 @@ async function firstValid(method,signed){
 }
 export const verifyAppleTransaction=jws=>firstValid('verifyAndDecodeTransaction',jws);
 export const verifyAppleNotification=payload=>firstValid('verifyAndDecodeNotification',payload);
-export const verifyAppleRenewalInfo=signed=>firstValid('verifyAndDecodeRenewalInfo',signed);

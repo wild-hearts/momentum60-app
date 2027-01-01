@@ -2,31 +2,31 @@
 // trusts a value merely because the app sent it: Apple transactions must carry
 // Apple's signature, and Google purchase tokens are looked up with Google.
 import {verifyAppleTransaction} from './appleStore.js';
-import {fetchGoogleSubscription,googleConfigured} from './googlePlay.js';
+import {fetchGooglePurchase,fetchVoidedGoogleTokens,googleConfigured} from './googlePlay.js';
+import {NEVER_EXPIRES} from './access.js';
 export class PurchaseOwnedElsewhere extends Error {}
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const GOOGLE_ENTITLED=new Set(['SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_CANCELED','SUBSCRIPTION_STATE_IN_GRACE_PERIOD']);
 export const allowedProducts=()=>(process.env.NATIVE_PRODUCT_IDS||'').split(',').map(id=>id.trim()).filter(Boolean);
 export const accountId=value=>typeof value==='string'&&UUID.test(value)?value.toLowerCase():null;
 
 // `tx` is a transaction payload whose Apple signature has already been verified.
-// Only Apple's server notices carry `graceUntilMs` (a billing grace period, while
-// Apple retries a failed renewal) and the notice's own `signedMs`. Access runs to
-// the later of the paid period and the grace period, so a card that needs
-// updating does not lock out someone who has been paying.
-export function applePurchase(tx,products,{graceUntilMs=null,signedMs=null}={}){
- if(!tx?.originalTransactionId||!products.includes(tx.productId)||tx.type!=='Auto-Renewable Subscription'||!tx.expiresDate)return null;
- const end=Math.max(tx.expiresDate,Number(graceUntilMs)||0);
- return {store:'app_store',purchase_id:String(tx.originalTransactionId),product:tx.productId,expires_at:new Date(end).toISOString(),entitled:!tx.revocationDate,account:accountId(tx.appAccountToken),signed_ms:Number(signedMs||tx.signedDate)||null,environment:tx.environment==='Sandbox'?'Sandbox':'Production'};
+// The product is a non-consumable: bought once, never expires, and only a refund
+// or revocation takes it away. `signedMs` is a server notice's own signing time.
+export function applePurchase(tx,products,{signedMs=null}={}){
+ if(!tx?.originalTransactionId||!products.includes(tx.productId)||tx.type!=='Non-Consumable')return null;
+ return {store:'app_store',purchase_id:String(tx.originalTransactionId),product:tx.productId,expires_at:NEVER_EXPIRES,entitled:!tx.revocationDate,account:accountId(tx.appAccountToken),signed_ms:Number(signedMs||tx.signedDate)||null,environment:tx.environment==='Sandbox'?'Sandbox':'Production'};
 }
-// `value` is Google's own answer for `token` from purchases.subscriptionsv2.get.
+// `value` is Google's own answer for `token` from purchases.productsv2. A payment
+// still pending is not a purchase yet, so nothing is stored for it.
 export function googlePurchase(token,value,products){
- const item=(value?.lineItems||[]).filter(line=>products.includes(line.productId)&&line.expiryTime).sort((a,b)=>Date.parse(b.expiryTime)-Date.parse(a.expiryTime))[0];
- if(!token||!item||Number.isNaN(Date.parse(item.expiryTime)))return null;
- return {store:'play_store',purchase_id:token,product:item.productId,expires_at:new Date(item.expiryTime).toISOString(),entitled:GOOGLE_ENTITLED.has(value.subscriptionState),account:accountId(value.externalAccountIdentifiers?.obfuscatedExternalAccountId),acknowledge:value.acknowledgementState==='ACKNOWLEDGEMENT_STATE_PENDING',signed_ms:null,environment:value.testPurchase?'Sandbox':'Production'};
+ const item=(value?.productLineItem||[]).find(line=>products.includes(line.productId));
+ const state=value?.purchaseStateContext?.purchaseState;
+ if(!token||!item||!['PURCHASED','CANCELLED'].includes(state))return null;
+ const refunded=item.productOfferDetails?.refundableQuantity===0;
+ return {store:'play_store',purchase_id:token,product:item.productId,expires_at:NEVER_EXPIRES,entitled:state==='PURCHASED'&&!refunded,account:accountId(value.obfuscatedExternalAccountId),acknowledge:value.acknowledgementState==='ACKNOWLEDGEMENT_STATE_PENDING',signed_ms:null,environment:value.testPurchaseContext?'Sandbox':'Production'};
 }
 // Sandbox policy. TestFlight, App Review and Google licence-tester purchases are
-// test purchases, and a test subscription renews every few minutes for free. They
+// test purchases, and test purchases cost nothing. They
 // count for everyone while ALLOW_SANDBOX_ACCESS is unset (so App Review can get
 // in), and only for the emails in SANDBOX_ALLOWED_EMAILS once it is "false".
 export function isSandboxAllowed(email,allowList=process.env.SANDBOX_ALLOWED_EMAILS,allowAll=process.env.ALLOW_SANDBOX_ACCESS){
@@ -49,25 +49,26 @@ export function shouldApply(lastSignedMs,incomingSignedMs){
  if(lastSignedMs==null)return true;if(incomingSignedMs==null)return false;
  return Number(incomingSignedMs)>=Number(lastSignedMs);
 }
-// The record the app sends (on launch, on Restore) carries only the paid period.
-// During a billing grace period it looks expired, so for the same subscription a
-// later end date already stored (from Apple's notice) is kept, unless this is a refund.
-export function keptExpiry(existing,purchase){
- if(!existing?.entitled||!purchase.entitled||!existing.expires_at)return purchase.expires_at;
- return Date.parse(existing.expires_at)>Date.parse(purchase.expires_at)?existing.expires_at:purchase.expires_at;
-}
 // A purchase made for one account, or already claimed by one, never moves to another.
-export function mayClaim(purchase,existingOwner,userId){
- return (!purchase.account||purchase.account===userId.toLowerCase())&&(!existingOwner||existingOwner===userId);
+// The one exception: a one-off purchase outlives the account it was bought for, so
+// if that account has been deleted and nobody else holds it, it can be restored.
+export function mayClaim(purchase,existingOwner,userId,buyerDeleted=false){
+ return (!purchase.account||purchase.account===userId.toLowerCase()||(buyerDeleted&&!existingOwner))&&(!existingOwner||existingOwner===userId);
+}
+async function deletedAccount(db,id){
+ const {data,error}=await db.auth.admin.getUserById(id);
+ if(error&&error.status!==404)throw error;return !data?.user;
 }
 
 const TABLE='momentum_native_purchases';
 export async function savePurchase(db,userId,purchase,retried=false){
- const found=await db.from(TABLE).select('user_id,expires_at,entitled,last_signed_ms').eq('store',purchase.store).eq('purchase_id',purchase.purchase_id).maybeSingle();if(found.error)throw found.error;
- if(!mayClaim(purchase,found.data?.user_id,userId))throw new PurchaseOwnedElsewhere();
- // Google records carry no signing time and are always Google's latest answer.
+ const found=await db.from(TABLE).select('user_id,entitled,last_signed_ms').eq('store',purchase.store).eq('purchase_id',purchase.purchase_id).maybeSingle();if(found.error)throw found.error;
+ const buyerDeleted=!found.data&&Boolean(purchase.account)&&purchase.account!==userId.toLowerCase()&&await deletedAccount(db,purchase.account);
+ if(!mayClaim(purchase,found.data?.user_id,userId,buyerDeleted))throw new PurchaseOwnedElsewhere();
+ // Google records carry no signing time. A cancelled or refunded token never comes back (buying again makes a new one).
+ if(found.data&&purchase.store==='play_store'&&found.data.entitled===false)return;
  if(found.data&&purchase.signed_ms!=null&&!shouldApply(found.data.last_signed_ms,purchase.signed_ms))return;
- const row={store:purchase.store,purchase_id:purchase.purchase_id,user_id:userId,product:purchase.product,expires_at:purchase.store==='app_store'?keptExpiry(found.data,purchase):purchase.expires_at,entitled:purchase.entitled,updated_at:new Date().toISOString(),last_signed_ms:purchase.signed_ms??found.data?.last_signed_ms??null,environment:purchase.environment||'Production'};
+ const row={store:purchase.store,purchase_id:purchase.purchase_id,user_id:userId,product:purchase.product,expires_at:purchase.expires_at,entitled:purchase.entitled,updated_at:new Date().toISOString(),last_signed_ms:purchase.signed_ms??found.data?.last_signed_ms??null,environment:purchase.environment||'Production'};
  const saved=found.data?await db.from(TABLE).update(row).eq('store',row.store).eq('purchase_id',row.purchase_id).eq('user_id',userId).select('user_id'):await db.from(TABLE).insert(row).select('user_id');
  // A unique violation means a concurrent request stored it first: look again to see whose it is.
  if(saved.error?.code==='23505'&&!retried)return savePurchase(db,userId,purchase,true);
@@ -76,11 +77,11 @@ export async function savePurchase(db,userId,purchase,retried=false){
 export async function recordProof(db,userId,proof,products=allowedProducts()){
  if(typeof proof?.jws==='string'){const purchase=applePurchase(await verifyAppleTransaction(proof.jws),products);if(purchase)await savePurchase(db,userId,purchase);return;}
  if(typeof proof?.token==='string'&&proof.token.length<=2000){
-  const recent=await db.from(TABLE).select('user_id,expires_at,updated_at').eq('store','play_store').eq('purchase_id',proof.token).maybeSingle();if(recent.error)throw recent.error;
+  const recent=await db.from(TABLE).select('user_id,entitled,updated_at').eq('store','play_store').eq('purchase_id',proof.token).maybeSingle();if(recent.error)throw recent.error;
   if(recent.data&&recent.data.user_id!==userId)throw new PurchaseOwnedElsewhere();
-  // Google is asked again once the last answer is ten minutes old or the period is about to end.
-  if(recent.data&&Date.now()-Date.parse(recent.data.updated_at)<600000&&Date.parse(recent.data.expires_at)-Date.now()>600000)return;
-  const purchase=googlePurchase(proof.token,await fetchGoogleSubscription(proof.token),products);if(purchase){await savePurchase(db,userId,purchase);if(purchase.acknowledge&&purchase.entitled)await fetchGoogleSubscription(proof.token,purchase.product);}
+  // Google is asked again once the last answer is ten minutes old.
+  if(recent.data&&Date.now()-Date.parse(recent.data.updated_at)<600000)return;
+  const purchase=googlePurchase(proof.token,await fetchGooglePurchase(proof.token),products);if(purchase){await savePurchase(db,userId,purchase);if(purchase.acknowledge&&purchase.entitled)await fetchGooglePurchase(proof.token,purchase.product);}
  }
 }
 async function sandboxAllowedFor(db,userId,rows){
@@ -99,13 +100,19 @@ export async function reconcileNative(db,userId,proofs=[],attempt=0){
  if(!result.data?.length){if(attempt>=3)throw Error('Concurrent receipt update');return reconcileNative(db,userId,[],attempt+1);}
  return Boolean(expires);
 }
-// Renewals, cancellations and refunds on Google Play are picked up by asking Google again.
+// Refunds on Google Play are picked up by asking Google again, and from its list of
+// voided purchases (a refund can leave the purchase itself looking unchanged).
 export async function refreshGooglePurchases(db){
  if(!googleConfigured())return 0;let offset=0,count=0;const products=allowedProducts();
+ let voided=new Set();
+ // Best effort, so a missing Play permission never stops the web check. The error is logged.
+ try{voided=await fetchVoidedGoogleTokens()}catch(error){console.error('[google-voided]',error.message)}
+ const rows=[];
  for(;;){const {data,error}=await db.from(TABLE).select('purchase_id,user_id').eq('store','play_store').eq('entitled',true).order('purchase_id').range(offset,offset+99);if(error)throw error;
-  for(const row of data){const purchase=googlePurchase(row.purchase_id,await fetchGoogleSubscription(row.purchase_id),products);
-   const update=await db.from(TABLE).update(purchase?{expires_at:purchase.expires_at,entitled:purchase.entitled,environment:purchase.environment,updated_at:new Date().toISOString()}:{entitled:false,updated_at:new Date().toISOString()}).eq('store','play_store').eq('purchase_id',row.purchase_id);if(update.error)throw update.error;
-   await reconcileNative(db,row.user_id);count++;}
-  if(data.length<100)break;offset+=100;}
+  rows.push(...data);if(data.length<100)break;offset+=100;}
+ // Collected first: revoking a row while paging would skip the next one.
+ for(const row of rows){const purchase=voided.has(row.purchase_id)?null:googlePurchase(row.purchase_id,await fetchGooglePurchase(row.purchase_id),products);
+  const update=await db.from(TABLE).update(purchase?{entitled:purchase.entitled,environment:purchase.environment,updated_at:new Date().toISOString()}:{entitled:false,updated_at:new Date().toISOString()}).eq('store','play_store').eq('purchase_id',row.purchase_id);if(update.error)throw update.error;
+  await reconcileNative(db,row.user_id);count++;}
  return count;
 }

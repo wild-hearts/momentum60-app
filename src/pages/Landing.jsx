@@ -6,7 +6,7 @@ import {useAuth} from '../context/AuthContext';
 import {dailyRules} from '../data/rules';
 // Bundled with the app (not streamed) so it plays the moment someone arrives.
 const welcomeSong={title:'Do It Scared',src:'/featured/do-it-scared.mp3'};
-const price=()=>Capacitor.isNativePlatform()?'Membership is a monthly subscription. You will see the price before you choose.':'A$4.99/month. Renews monthly until cancelled.';
+const price=()=>Capacitor.isNativePlatform()?'One purchase, no subscription. You will see the price before you buy.':'A$4.99 once. No subscription.';
 export default function Landing(){
  const {user}=useAuth()||{};
  return <div className="gx" style={{paddingBottom:'2.5rem'}}>

@@ -10,7 +10,7 @@ Password: (enter the password you set for this account)
 This account has free full access, so no purchase is needed to review the app. On first sign-in a terms screen asks for a full name: type any name and tap to accept.
 
 **1. Screen recording**
-Attached, recorded on a physical iPhone on the latest iOS. It starts at app launch and shows: sign-in, choosing a daily practice, completing today's action, the 60 Days map, the Momentum Book, the Steady page, Settings, sign-out, and account deletion (Menu > Account deletion, or Settings). The paid flow is shown from Subscribe: the price, Subscribe and Restore purchases.
+Attached, recorded on a physical iPhone on the latest iOS. It starts at app launch and shows: sign-in, choosing a daily practice, completing today's action, the 60 Days map, the Momentum Book, the Steady page, Settings, sign-out, and account deletion (Menu > Account deletion, or Settings). The paid flow is shown from Subscribe: the price, Buy Momentum 60 and Restore purchases.
 
 **2. Purpose and audience**
 Momentum 60 is a 60-day courage and consistency programme for adults who start programmes and lose motivation. The user picks one small daily action, with a smaller fallback version. The rule is movement every day: one action, however small, keeps the season going. The app adds a daily song, an optional evening reflection, a weekly question and letter, a self-rated wheel at day 1, 30 and 60, and a Steady page with grounding steps and crisis helplines. It is not medical advice.
@@ -21,8 +21,8 @@ Sign in with the account above. Today tab: choose a practice and tap "I did my a
 **4. External services**
 - Supabase: sign-in, database, storage of progress and reflections
 - Resend: transactional email (password reset, confirmation)
-- Apple In-App Purchase / StoreKit: subscription billing in the iOS app
-- Stripe: subscription billing on the website only (not in the iOS app)
+- Apple In-App Purchase / StoreKit: the one-off purchase in the iOS app
+- Stripe: the one-off purchase on the website only (not in the iOS app)
 - Hosted audio files for the daily songs
 No AI services are used. No ads or tracking.
 
@@ -33,7 +33,7 @@ The app works the same in every region. Prices are set per storefront by Apple. 
 Not applicable. The app is a wellbeing and habit programme, not a medical service. All songs and images are owned by or licensed to Wild Hearts Publishing.
 
 **7. In-App Purchase**
-One auto-renewing monthly subscription, product ID momentum60_monthly, which gives full access. To reach it: sign in with a normal (non-review) account, open the app; the Subscribe screen appears when an account has no access. It shows the price, Subscribe, Restore purchases, Terms and Privacy links. The review account does not need to buy anything.
+One non-consumable purchase (not a subscription), product ID momentum60_full, which gives full access. To reach it: sign in with a normal (non-review) account, open the app; the purchase screen appears when an account has no access. It shows the price, Buy Momentum 60, Restore purchases, Terms and Privacy links. The review account does not need to buy anything.
 
 **User-generated content**
 Everything a user writes (practice, reflections, wheel scores) is private to their own account and is never shown to other users, so there is no content to report or block. The partner "Team Up" feature is switched off in this version.

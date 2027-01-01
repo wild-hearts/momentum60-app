@@ -82,7 +82,7 @@ function Settings() {
       setIsDeleting(false);
       if (serverDeleted) window.alert('Your online account was deleted. Device cleanup could not be confirmed. Clear this app’s stored data before sharing the device.');
       setDeleteError(
-        serverDeleted ? 'Your online account was deleted, but this device could not finish cleanup. Close the app and clear its stored data before sharing the device.' : 'We could not confirm account deletion. Your web renewal may already be cancelled. Please retry, or contact info@themomentumrule.com for help.'
+        serverDeleted ? 'Your online account was deleted, but this device could not finish cleanup. Close the app and clear its stored data before sharing the device.' : 'We could not confirm account deletion. Please retry, or contact info@themomentumrule.com for help.'
       );
     }
   };
@@ -197,7 +197,7 @@ function Settings() {
           </h3>
           <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
             This removes your login, your streak, your reflections and your custom
-            rules, including archived seasons. It happens immediately and cannot be undone. Web renewals are cancelled first. Apple or Google subscriptions must be cancelled in your store account using Manage subscription above.
+            rules, including archived seasons. It happens immediately and cannot be undone. A website purchase ends with the account. An Apple or Google purchase can be restored to a new account using the same store account.
           </p>
           <label
             htmlFor="delete-confirm"

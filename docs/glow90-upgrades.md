@@ -35,7 +35,7 @@ not copied).
 
 ## Not brought across: these need Naomi's decision or material
 
-- **Price.** Glow90 moved to A$14.99 once for ninety days (4c3d7a2). Momentum 60 stays A$4.99 a month.
+- **Price.** Glow90 moved to A$14.99 once for ninety days (4c3d7a2). (Superseded: Momentum 60 is A$4.99 once, confirmed by Naomi on 8 October 2026 and 1 January 2027.)
 - **AI "Shape my day"** on Claude Haiku (df493e0, 85f80d3): running costs, an AI consent screen and legal wording.
 - **Naomi's voice notes** in the app (85f80d3): needs recordings made for Momentum 60.
 - **The sunrise landing page, the daylight content pages and the new photography** (c1db1a3, 39f7956, 0cd5b0a): Glow90's look, not Momentum 60's.
